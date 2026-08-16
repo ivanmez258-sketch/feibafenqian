@@ -1,0 +1,877 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>飞8 vs 飞马</title>
+<style>
+  :root{
+    --ink:#2b3a55;
+    --card:rgba(255,255,255,.9);
+  }
+  *{box-sizing:border-box; margin:0; padding:0; -webkit-tap-highlight-color:transparent;}
+  html,body{height:100%;}
+  body{
+    font-family:"Microsoft YaHei","PingFang SC","Hiragino Sans GB",sans-serif;
+    overflow:hidden;
+    background:linear-gradient(180deg,#7ec8f2 0%,#bfe6ff 55%,#eefaff 100%);
+    color:var(--ink);
+    touch-action:none;
+    -webkit-user-select:none; user-select:none;
+    -webkit-text-size-adjust:100%;
+  }
+  #game{display:block; position:fixed; inset:0; cursor:none;}
+
+  /* HUD */
+  #hud{
+    position:fixed; top:14px; left:14px; right:14px;
+    display:flex; justify-content:space-between; align-items:flex-start;
+    pointer-events:none; z-index:5;
+  }
+  .stat{
+    background:var(--card);
+    border-radius:14px; padding:8px 14px;
+    box-shadow:0 4px 14px rgba(43,58,85,.14);
+    font-size:15px; font-weight:700; white-space:nowrap;
+  }
+  .stat .big{font-size:20px;}
+  #timer{
+    background:var(--card); border-radius:14px; padding:8px 16px;
+    box-shadow:0 4px 14px rgba(43,58,85,.14);
+    font-size:22px; font-weight:800; text-align:center;
+  }
+  #timer small{display:block; font-size:11px; font-weight:600; color:#7a8aa8;}
+
+  /* 状态徽标（武装/狂暴） */
+  .badge{
+    position:fixed; top:16px; left:50%;
+    color:#fff; font-weight:800; font-size:16px; letter-spacing:1px;
+    padding:8px 18px; border-radius:999px; z-index:6; pointer-events:none;
+    white-space:nowrap; animation:pulse .55s ease-in-out infinite alternate;
+  }
+  .badge.berserk{
+    background:linear-gradient(135deg,#ff8a5c,#ff3d2e);
+    box-shadow:0 6px 18px rgba(255,61,46,.5);
+  }
+  .badge.armed{
+    background:linear-gradient(135deg,#b06bff,#7a3dff);
+    box-shadow:0 6px 18px rgba(122,61,255,.5);
+  }
+  @keyframes pulse{
+    from{transform:translateX(-50%) scale(1);}
+    to{transform:translateX(-50%) scale(1.1);}
+  }
+
+  /* Overlays */
+  .overlay{
+    position:fixed; inset:0; z-index:10;
+    display:flex; align-items:center; justify-content:center;
+    background:rgba(43,58,85,.4);
+    backdrop-filter:blur(3px);
+  }
+  .panel{
+    background:var(--card); border-radius:22px;
+    max-width:520px; width:calc(100% - 40px);
+    padding:30px 28px; text-align:center;
+    box-shadow:0 18px 50px rgba(20,32,60,.35);
+  }
+  h1{font-size:32px; margin-bottom:8px; letter-spacing:1px; line-height:1.3;}
+  .sub{color:#7a8aa8; font-size:13px; margin-bottom:16px;}
+  .rhyme{
+    background:#f4f8ff; border-radius:14px; padding:16px 18px;
+    font-size:15.5px; line-height:2; color:#41516f; margin-bottom:16px;
+  }
+  .rhyme b{color:#e2634f;}
+  .hint{font-size:12.5px; color:#8aa0c8; margin-bottom:16px; line-height:1.7;}
+  .legend{display:flex; justify-content:center; gap:16px; margin-bottom:22px; flex-wrap:wrap; font-size:14px;}
+  .legend span{display:inline-flex; align-items:center; gap:6px; white-space:nowrap;}
+  .legend .e{font-size:22px;}
+  .legend .fe8{
+    display:inline-flex; align-items:center; justify-content:center;
+    width:30px; height:30px; border-radius:50%;
+    background:#2b3a55; color:#fff; font-weight:900; font-size:15px;
+  }
+  .btn-row{display:flex; gap:12px; justify-content:center; flex-wrap:wrap;}
+  button{
+    font-family:inherit; font-size:17px; font-weight:800; letter-spacing:2px;
+    color:#fff; background:linear-gradient(135deg,#ff8a5c,#ff5c7a);
+    border:none; border-radius:999px; padding:13px 34px; cursor:pointer;
+    box-shadow:0 8px 20px rgba(255,92,122,.4);
+    transition:transform .12s ease, box-shadow .12s ease;
+  }
+  button:hover{transform:translateY(-2px); box-shadow:0 12px 26px rgba(255,92,122,.5);}
+  button:active{transform:translateY(0);}
+  button.ghost{
+    background:linear-gradient(135deg,#8aa0c8,#6c82ad);
+    box-shadow:0 8px 20px rgba(108,130,173,.4);
+  }
+  button.ghost:hover{box-shadow:0 12px 26px rgba(108,130,173,.5);}
+  .score-line{margin:6px 0 18px; font-size:16px;}
+  .score-line .n{font-size:34px; font-weight:900; color:#ff5c7a;}
+  .score-line .hi{color:#7a8aa8; font-size:13px; margin-left:8px;}
+  .hidden{display:none !important;}
+
+  @media (max-width:600px){
+    #hud{top:10px; left:10px; right:10px;}
+    .stat{font-size:12.5px; padding:6px 10px; border-radius:11px;}
+    .stat .big{font-size:16px;}
+    #timer{font-size:17px; padding:6px 12px; border-radius:11px;}
+    #timer small{font-size:10px;}
+    .badge{top:12px; font-size:13px; padding:7px 14px;}
+    h1{font-size:24px;}
+    .rhyme{font-size:13.5px; line-height:1.9;}
+    .panel{padding:22px 16px;}
+    .legend{gap:10px; font-size:12.5px;}
+    button{font-size:15px; padding:12px 28px;}
+  }
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+
+<div id="hud">
+  <div style="display:flex; gap:8px; flex-wrap:wrap;">
+    <div class="stat">分钱 <span class="big" id="coins">0</span></div>
+    <div class="stat">碧玺 <span class="big" id="gems">0</span></div>
+    <div class="stat">总分 <span class="big" id="score">0</span></div>
+  </div>
+  <div id="timer"><small>时间</small><span id="timeLeft">60</span></div>
+</div>
+
+<div id="statusBadge" class="badge hidden"></div>
+
+<!-- 开始 -->
+<div class="overlay" id="startScreen">
+  <div class="panel">
+    <h1>🦄 飞8 vs 飞马</h1>
+    <div class="sub">一首童谣，一场追逐</div>
+    <div class="rhyme">
+      飞八分钱<b>干飞马</b>，<br>
+      干的飞马<b>笑哈哈</b>。<br>
+      不知飞八在哪里，<br>
+      飞马已经把<b>碧玺</b>。
+    </div>
+    <div class="legend">
+      <span><span class="fe8">飞8</span> 你</span>
+      <span><span class="e">🦄</span> 飞马</span>
+      <span><span class="e">🪙</span> 分钱 +8</span>
+      <span><span class="e">💎</span> 碧玺 +20·武装</span>
+      <span><span class="e">😂</span> 干飞马 +15</span>
+    </div>
+    <div class="hint">
+      没拿到碧玺就干飞马 → 「碧都没玺也敢干？」直接结束；<br>
+      拿到碧玺后 5 秒内必须干到飞马 → 狂暴，否则「碧都玺了不敢干？」结束。<br>
+      满 258 分触发彩蛋。
+    </div>
+    <button id="startBtn">开 始</button>
+  </div>
+</div>
+
+<!-- 时间到 -->
+<div class="overlay hidden" id="overScreen">
+  <div class="panel">
+    <h1>🎉 时间到！</h1>
+    <div class="score-line">
+      本局得分 <span class="n" id="finalScore">0</span>
+      <span class="hi">最高 <span id="finalHigh">0</span></span>
+    </div>
+    <div class="legend">
+      <span><span class="e">🪙</span> 分钱 × <b id="finalCoins">0</b></span>
+      <span><span class="e">💎</span> 碧玺 × <b id="finalGems">0</b></span>
+      <span><span class="e">😂</span> 干飞马 × <b id="finalHits">0</b></span>
+    </div>
+    <button id="againBtn">再玩一次</button>
+  </div>
+</div>
+
+<!-- 没干到飞马 -->
+<div class="overlay hidden" id="failScreen">
+  <div class="panel">
+    <h1 id="failTitle">😤 碧都没玺也敢干？</h1>
+    <div class="sub" id="failSub">没拿到碧玺就敢干飞马！</div>
+    <div class="btn-row">
+      <button id="failRestart">重启游戏</button>
+      <button class="ghost" id="failQuit">退出</button>
+    </div>
+  </div>
+</div>
+
+<!-- 88 分彩蛋 -->
+<div class="overlay hidden" id="winScreen">
+  <div class="panel">
+    <h1>😂 恭喜你已经干爽飞马</h1>
+    <div class="sub">飞马已经被你干爽了，还要继续吗？</div>
+    <div class="btn-row">
+      <button id="winContinue">继续游戏</button>
+      <button class="ghost" id="winRestart">重新开始</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+  "use strict";
+
+  // ---------- 基础 ----------
+  const canvas = document.getElementById('game');
+  const ctx = canvas.getContext('2d');
+  const DPR = Math.max(1, window.devicePixelRatio || 1);
+  let W = 0, H = 0;
+
+  function resize(){
+    W = window.innerWidth; H = window.innerHeight;
+    canvas.width = Math.floor(W * DPR);
+    canvas.height = Math.floor(H * DPR);
+    canvas.style.width = W + 'px';
+    canvas.style.height = H + 'px';
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  }
+  window.addEventListener('resize', resize);
+  window.addEventListener('orientationchange', () => setTimeout(resize, 120));
+  resize();
+
+  // ---------- DOM ----------
+  const $ = id => document.getElementById(id);
+  const elCoins = $('coins'), elGems = $('gems'), elScore = $('score'),
+        elTime = $('timeLeft'), badgeEl = $('statusBadge'),
+        startScreen = $('startScreen'), overScreen = $('overScreen'),
+        failScreen = $('failScreen'), winScreen = $('winScreen');
+
+  // ---------- 常量 ----------
+  const GAME_TIME = 60;             // 总时长（秒）
+  const ARM_TIME = 5;               // 碧玺武装窗口（秒）
+  const BERSERK_TIME = 5;           // 狂暴持续（秒）
+  const MILESTONE = 258;            // 彩蛋分数
+  const PLAYER_R = 30;
+  const HORSE_R = 40;
+  const ITEM_R = 18;
+  const HIGH_KEY = 'feiba-highscore';
+
+  const COIN_SCORE = 8;
+  const GEM_SCORE = 20;
+  const HIT_SCORE = 15;
+  const GEM_PROB = 0.30;            // 碧玺出现概率（提高，别让玩家久等）
+  const BERSERK_SPAWN_MULT = 0.4;
+  const BERSERK_SPEED = 1.5;
+  const PLAYER_SPEED = 520;
+
+  // ---------- 状态 ----------
+  let state = 'start';              // start | playing | paused | over
+  let score = 0, coins = 0, gems = 0, hits = 0;
+  let timeLeft = GAME_TIME;
+  let armedT = 0;                   // 碧玺武装剩余时间
+  let berserkT = 0;                 // 狂暴剩余时间
+  let milestoneDone = false;
+  let highScore = +(localStorage.getItem(HIGH_KEY) || 0);
+
+  const player = { x: W/2, y: H/2, r: PLAYER_R };
+  const horse  = { x: W*0.7, y: H*0.4, r: HORSE_R, vx: 0, vy: 0,
+                   tx: W*0.7, ty: H*0.4, bob: 0, speed: 130,
+                   laughT: 0, cooldown: 0 };
+  let items = [];
+  let parts = [];
+  let sparks = [];
+  let impacts = [];
+  let shake = 0;
+  let banner = { text:'', life:0, maxLife:0 };
+  let clouds = [];
+  let spawnT = 0;
+  let gemDrought = 0;               // 连续未出碧玺次数（保底，避免久等）
+  let keys = { left:false, right:false, up:false, down:false };
+  let pointer = { x: W/2, y: H/2, active:false };
+  let touchMode = false;
+
+  // ---------- 云 ----------
+  function initClouds(){
+    clouds = [];
+    for(let i=0;i<7;i++){
+      clouds.push({
+        x: Math.random()*W, y: Math.random()*H*0.6,
+        s: 0.5 + Math.random()*1.2, v: 8 + Math.random()*18
+      });
+    }
+  }
+  initClouds();
+
+  // ---------- 输入 ----------
+  function setPointer(x, y){ pointer.x = x; pointer.y = y; pointer.active = true; }
+  canvas.addEventListener('mousemove', e => { setPointer(e.clientX, e.clientY); touchMode = false; });
+  canvas.addEventListener('touchstart', e => {
+    const t = e.touches[0]; setPointer(t.clientX, t.clientY); touchMode = true;
+  }, {passive:false});
+  canvas.addEventListener('touchmove', e => {
+    const t = e.touches[0]; setPointer(t.clientX, t.clientY); touchMode = true;
+    e.preventDefault();
+  }, {passive:false});
+
+  window.addEventListener('keydown', e => {
+    const k = e.key.toLowerCase();
+    if(k==='arrowleft'||k==='a') keys.left = true;
+    if(k==='arrowright'||k==='d') keys.right = true;
+    if(k==='arrowup'||k==='w') keys.up = true;
+    if(k==='arrowdown'||k==='s') keys.down = true;
+    if(['arrowleft','arrowright','arrowup','arrowdown','a','d','w','s'].includes(k)){
+      pointer.active = false;
+    }
+  });
+  window.addEventListener('keyup', e => {
+    const k = e.key.toLowerCase();
+    if(k==='arrowleft'||k==='a') keys.left = false;
+    if(k==='arrowright'||k==='d') keys.right = false;
+    if(k==='arrowup'||k==='w') keys.up = false;
+    if(k==='arrowdown'||k==='s') keys.down = false;
+  });
+
+  // ---------- 音效 ----------
+  let audioCtx = null;
+  function beep(freq, dur, type){
+    try{
+      audioCtx = audioCtx || new (window.AudioContext||window.webkitAudioContext)();
+      const o = audioCtx.createOscillator();
+      const g = audioCtx.createGain();
+      o.type = type || 'sine';
+      o.frequency.value = freq;
+      g.gain.setValueAtTime(0.12, audioCtx.currentTime);
+      g.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + dur);
+      o.connect(g); g.connect(audioCtx.destination);
+      o.start(); o.stop(audioCtx.currentTime + dur);
+    }catch(e){}
+  }
+  function sfxCoin(){ beep(880, .12, 'triangle'); }
+  function sfxGem(){ beep(1320, .18, 'triangle'); setTimeout(()=>beep(1760,.2,'triangle'),70); setTimeout(()=>beep(2200,.22,'triangle'),150); }
+  function sfxHit(){ beep(520, .1, 'square'); setTimeout(()=>beep(660,.14,'square'),80); }
+
+  // ---------- 漂浮文字 ----------
+  function pop(x, y, text, color, size){
+    parts.push({ x, y, text, color: color||'#ff5c7a', size: size||20, vy: -46, life: 1, maxLife: 1 });
+  }
+  // 大字冲击（「干！」等）
+  function impact(x, y, text, color, size){
+    impacts.push({ x, y, text, color: color||'#ff3d2e', size: size||46, life: 0.45, maxLife: 0.45 });
+  }
+  // 火花爆裂
+  function burst(x, y, color, n, power){
+    power = power || 220;
+    for(let i=0;i<n;i++){
+      const a = Math.random()*Math.PI*2;
+      const sp = 70 + Math.random()*power;
+      sparks.push({ x, y, vx: Math.cos(a)*sp, vy: Math.sin(a)*sp - 50,
+                    color, size: 3 + Math.random()*5, life: 0.5, maxLife: 0.5 });
+    }
+  }
+  function addShake(n){ shake = Math.min(18, shake + n); }
+
+  // ---------- 掉落物 ----------
+  function spawnItem(){
+    let type;
+    if(Math.random() < GEM_PROB || gemDrought >= 2){
+      type = 'gem'; gemDrought = 0;
+    } else {
+      type = 'coin'; gemDrought++;
+    }
+    items.push({
+      x: horse.x + (Math.random()-0.5)*40,
+      y: horse.y + 30,
+      vy: 120 + Math.random()*50,
+      vx: (Math.random()-0.5)*40,
+      type
+    });
+  }
+  function spawnInterval(){
+    const base = 1.4 + Math.random()*1.2;
+    return berserkT > 0 ? base * BERSERK_SPAWN_MULT : base;
+  }
+
+  // ---------- 界面控制 ----------
+  function hideAll(){ startScreen.classList.add('hidden'); overScreen.classList.add('hidden'); failScreen.classList.add('hidden'); winScreen.classList.add('hidden'); }
+  function goMenu(){ state = 'start'; hideAll(); startScreen.classList.remove('hidden'); }
+
+  function reset(){
+    score = 0; coins = 0; gems = 0; hits = 0;
+    timeLeft = GAME_TIME; armedT = 0; berserkT = 0; milestoneDone = false;
+    items = []; parts = []; sparks = []; impacts = []; shake = 0;
+    banner = { text:'', life:0, maxLife:0 };
+    spawnT = 1.2;
+    gemDrought = 0;
+    player.x = W/2; player.y = H/2;
+    horse.x = W*0.7; horse.y = H*0.4;
+    horse.tx = W*0.7; horse.ty = H*0.4;
+    horse.laughT = 0; horse.cooldown = 0;
+    updateHud();
+  }
+
+  function updateHud(){
+    elCoins.textContent = coins;
+    elGems.textContent = gems;
+    elScore.textContent = score;
+    elTime.textContent = Math.ceil(timeLeft);
+    updateBadge();
+  }
+  function updateBadge(){
+    if(berserkT > 0){
+      badgeEl.textContent = '🔥 狂暴模式 ' + berserkT.toFixed(1) + 's · 随便干！';
+      badgeEl.className = 'badge berserk';
+    } else if(armedT > 0){
+      badgeEl.textContent = '💎 碧玺武装 ' + armedT.toFixed(1) + 's · 快去干飞马！';
+      badgeEl.className = 'badge armed';
+    } else {
+      badgeEl.className = 'badge hidden';
+    }
+  }
+
+  $('startBtn').addEventListener('click', start);
+  $('againBtn').addEventListener('click', start);
+  $('failRestart').addEventListener('click', start);
+  $('failQuit').addEventListener('click', goMenu);
+  $('winContinue').addEventListener('click', () => { winScreen.classList.add('hidden'); state = 'playing'; });
+  $('winRestart').addEventListener('click', start);
+
+  function start(){
+    if(audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+    reset();
+    state = 'playing';
+    hideAll();
+  }
+  function endGame(){
+    state = 'over';
+    if(score > highScore){ highScore = score; localStorage.setItem(HIGH_KEY, highScore); }
+    $('finalScore').textContent = score;
+    $('finalHigh').textContent = highScore;
+    $('finalCoins').textContent = coins;
+    $('finalGems').textContent = gems;
+    $('finalHits').textContent = hits;
+    hideAll(); overScreen.classList.remove('hidden');
+  }
+  function failGame(type){
+    state = 'over';
+    if(type === 'darenot'){
+      $('failTitle').textContent = '😤 碧都玺了不敢干？';
+      $('failSub').textContent = '拿到碧玺，却 5 秒没敢干飞马！';
+    } else {
+      $('failTitle').textContent = '😤 碧都没玺也敢干？';
+      $('failSub').textContent = '没拿到碧玺就敢干飞马！';
+    }
+    hideAll(); failScreen.classList.remove('hidden');
+  }
+  function winMilestone(){
+    state = 'paused';
+    hideAll(); winScreen.classList.remove('hidden');
+  }
+
+  // ---------- 更新 ----------
+  function update(dt){
+    if(state !== 'playing') return;
+
+    // 总计时
+    timeLeft -= dt;
+    if(timeLeft <= 0){ timeLeft = 0; updateHud(); endGame(); return; }
+
+    // 狂暴倒计时
+    if(berserkT > 0) berserkT = Math.max(0, berserkT - dt);
+    if(banner.life > 0) banner.life -= dt;
+    shake *= 0.86; if(shake < 0.1) shake = 0;
+
+    // 玩家移动
+    const speed = PLAYER_SPEED * (berserkT > 0 ? BERSERK_SPEED : 1);
+    const pspeed = speed * dt;
+    if(pointer.active){
+      const ty = touchMode ? pointer.y - 72 : pointer.y;
+      player.x += (pointer.x - player.x) * Math.min(1, 14*dt);
+      player.y += (ty - player.y) * Math.min(1, 14*dt);
+    }
+    if(keys.left)  player.x -= pspeed;
+    if(keys.right) player.x += pspeed;
+    if(keys.up)    player.y -= pspeed;
+    if(keys.down)  player.y += pspeed;
+    player.x = Math.max(player.r, Math.min(W - player.r, player.x));
+    player.y = Math.max(player.r, Math.min(H - player.r, player.y));
+
+    // 飞马移动
+    if(horse.laughT > 0){
+      let dx = horse.x - player.x, dy = horse.y - player.y;
+      let d = Math.hypot(dx, dy) || 1;
+      horse.vx = (dx/d) * 340;
+      horse.vy = (dy/d) * 340;
+      horse.laughT -= dt;
+    } else {
+      let dx = horse.tx - horse.x, dy = horse.ty - horse.y;
+      let d = Math.hypot(dx, dy);
+      if(d < 20 || Math.random() < 0.004){
+        horse.tx = horse.r + Math.random()*(W - horse.r*2);
+        horse.ty = horse.r + Math.random()*(H - horse.r*2);
+      } else {
+        horse.vx = (dx/d) * horse.speed;
+        horse.vy = (dy/d) * horse.speed;
+      }
+    }
+    horse.cooldown = Math.max(0, horse.cooldown - dt);
+    horse.x += horse.vx * dt;
+    horse.y += horse.vy * dt;
+    horse.x = Math.max(horse.r, Math.min(W - horse.r, horse.x));
+    horse.y = Math.max(horse.r, Math.min(H - horse.r, horse.y));
+    horse.bob += dt * 6;
+
+    // 掉落物生成
+    spawnT -= dt;
+    if(spawnT <= 0){ spawnItem(); spawnT = spawnInterval(); }
+
+    // 掉落物更新
+    for(let i=items.length-1; i>=0; i--){
+      const it = items[i];
+      it.vy += 60 * dt;
+      it.x += it.vx * dt;
+      it.y += it.vy * dt;
+      if(it.y > H + 30 || it.x < -30 || it.x > W + 30){ items.splice(i,1); continue; }
+
+      const d = Math.hypot(it.x - player.x, it.y - player.y);
+      if(d < player.r + ITEM_R){
+        if(it.type === 'coin'){
+          coins++; score += COIN_SCORE; sfxCoin();
+          pop(it.x, it.y - 10, '+' + COIN_SCORE + ' 分钱', '#e8a33d', 19);
+        } else {
+          // 吃碧玺 → 武装（狂暴中则刷新狂暴）
+          gems++; score += GEM_SCORE; sfxGem();
+          pop(it.x, it.y - 10, '+' + GEM_SCORE + ' 碧玺 💎', '#9b5cf6', 24);
+          banner = { text:'你竟然把碧玺了！', life:1.6, maxLife:1.6 };
+          if(berserkT > 0) berserkT = BERSERK_TIME;
+          else armedT = ARM_TIME;
+        }
+        items.splice(i,1);
+        updateHud();
+      }
+    }
+
+    // 干到飞马
+    if(horse.cooldown <= 0){
+      const d = Math.hypot(horse.x - player.x, horse.y - player.y);
+      if(d < player.r + horse.r){
+        if(berserkT > 0){
+          // 狂暴期间随便干
+          hits++; score += HIT_SCORE; sfxHit();
+          horse.laughT = 0.9; horse.cooldown = 0.35;
+          pop(horse.x, horse.y - 46, '哈哈 😆 +' + HIT_SCORE, '#2f9e44', 26);
+          impact(player.x, player.y - 30, '干！', '#ff3d2e', 46);
+          addShake(9);
+          burst(horse.x, horse.y, '#ff5c7a', 16, 240);
+          burst(horse.x, horse.y, '#ffd23f', 9, 180);
+        } else if(armedT > 0){
+          // 武装窗口内干到 → 进入狂暴
+          hits++; score += HIT_SCORE; sfxHit();
+          armedT = 0; berserkT = BERSERK_TIME;
+          horse.laughT = 0.9; horse.cooldown = 0.35;
+          pop(horse.x, horse.y - 46, '哈哈 😆 +' + HIT_SCORE, '#2f9e44', 26);
+          impact(player.x, player.y - 30, '干！', '#ff3d2e', 46);
+          impact(player.x, player.y - 78, '狂暴！', '#ff8a5c', 30);
+          addShake(13);
+          burst(horse.x, horse.y, '#ff5c7a', 22, 300);
+          burst(horse.x, horse.y, '#ffd23f', 12, 220);
+          burst(horse.x, horse.y, '#9b5cf6', 12, 200);
+        } else {
+          // 没拿到碧玺就干飞马 → 直接结束
+          failGame('noge');
+          return;
+        }
+        updateHud();
+      }
+    }
+
+    // 武装倒计时 → 超时没干到则失败
+    if(armedT > 0){
+      armedT -= dt;
+      if(armedT <= 0){
+        armedT = 0;
+        updateHud();
+        failGame('darenot');
+        return;
+      }
+    }
+
+    // 88 分彩蛋
+    if(!milestoneDone && score >= MILESTONE){
+      milestoneDone = true;
+      winMilestone();
+      return;
+    }
+
+    // 漂浮文字
+    for(let i=parts.length-1; i>=0; i--){
+      const p = parts[i];
+      p.y += p.vy * dt;
+      p.life -= dt / 0.9;
+      if(p.life <= 0) parts.splice(i,1);
+    }
+
+    // 火花粒子
+    for(let i=sparks.length-1; i>=0; i--){
+      const s = sparks[i];
+      s.x += s.vx * dt;
+      s.y += s.vy * dt;
+      s.vx *= 0.92;
+      s.vy = s.vy * 0.92 + 320 * dt;
+      s.life -= dt;
+      if(s.life <= 0) sparks.splice(i,1);
+    }
+    // 大字冲击
+    for(let i=impacts.length-1; i>=0; i--){
+      impacts[i].life -= dt;
+      if(impacts[i].life <= 0) impacts.splice(i,1);
+    }
+
+    // 云
+    for(const c of clouds){
+      c.x += c.v * dt;
+      if(c.x > W + 120) c.x = -120;
+    }
+
+    updateHud();
+  }
+
+  // ---------- 绘制 ----------
+  function drawCloud(c){
+    ctx.save();
+    ctx.globalAlpha = 0.75;
+    ctx.fillStyle = '#ffffff';
+    const x = c.x, y = c.y, s = c.s;
+    ctx.beginPath();
+    ctx.ellipse(x, y, 46*s, 22*s, 0, 0, Math.PI*2);
+    ctx.ellipse(x-26*s, y+6*s, 30*s, 16*s, 0, 0, Math.PI*2);
+    ctx.ellipse(x+26*s, y+5*s, 30*s, 16*s, 0, 0, Math.PI*2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function drawEmoji(e, x, y, size, rot, yoff){
+    ctx.save();
+    ctx.translate(x, y + (yoff||0));
+    if(rot) ctx.rotate(rot);
+    ctx.font = size + 'px "Segoe UI Emoji","Apple Color Emoji","Noto Color Emoji",sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(e, 0, 0);
+    ctx.restore();
+  }
+
+  function drawShadow(x, y, r, a){
+    ctx.save();
+    ctx.fillStyle = 'rgba(43,58,85,' + (a||0.12) + ')';
+    ctx.beginPath();
+    ctx.ellipse(x, y + r, r*0.9, r*0.3, 0, 0, Math.PI*2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function drawPlayer(){
+    const mode = berserkT > 0 ? 'berserk' : (armedT > 0 ? 'armed' : 'normal');
+    const px = player.x, py = player.y;
+    const bob = Math.sin(Date.now()*0.008) * 3;
+    const y = py + bob;
+
+    drawShadow(px, py, PLAYER_R, mode === 'normal' ? 0.14 : 0.22);
+
+    ctx.save();
+    ctx.translate(px, y);
+    // 圆形徽章
+    if(mode === 'berserk'){
+      ctx.fillStyle = 'rgba(255,120,40,0.94)';
+      ctx.strokeStyle = '#ff5c2b';
+      ctx.shadowColor = '#ff7b3a'; ctx.shadowBlur = 20;
+    } else if(mode === 'armed'){
+      ctx.fillStyle = 'rgba(176,107,255,0.94)';
+      ctx.strokeStyle = '#7a3dff';
+      ctx.shadowColor = '#9b5cf6'; ctx.shadowBlur = 20;
+    } else {
+      ctx.fillStyle = 'rgba(255,255,255,0.94)';
+      ctx.strokeStyle = '#8aa0c8';
+    }
+    ctx.beginPath();
+    ctx.arc(0, 0, 30, 0, Math.PI*2);
+    ctx.fill();
+    ctx.lineWidth = 3;
+    ctx.stroke();
+    ctx.font = 'bold 26px "Microsoft YaHei","PingFang SC",sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = mode === 'normal' ? '#2b3a55' : '#fff';
+    ctx.fillText('飞8', 0, 1);
+    ctx.restore();
+
+    // 状态标签
+    if(mode !== 'normal'){
+      const tag = mode === 'berserk' ? '🔥 狂暴 ' + berserkT.toFixed(1) + 's'
+                                     : '💎 武装 ' + armedT.toFixed(1) + 's';
+      const tagColor = mode === 'berserk' ? '#ff3d2e' : '#7a3dff';
+      ctx.save();
+      ctx.font = 'bold 16px "Microsoft YaHei",sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = tagColor;
+      ctx.strokeStyle = 'rgba(255,255,255,.85)';
+      ctx.lineWidth = 3;
+      ctx.strokeText(tag, px, y - 48);
+      ctx.fillText(tag, px, y - 48);
+      ctx.restore();
+    }
+  }
+
+  function render(){
+    ctx.clearRect(0, 0, W, H);
+    ctx.save();
+    if(shake > 0.1){
+      ctx.translate((Math.random()-0.5)*shake, (Math.random()-0.5)*shake);
+    }
+    // 天空
+    const sky = ctx.createLinearGradient(0, 0, 0, H);
+    sky.addColorStop(0, '#6fc0f2');
+    sky.addColorStop(0.6, '#bce6ff');
+    sky.addColorStop(1, '#eefbff');
+    ctx.fillStyle = sky;
+    ctx.fillRect(0, 0, W, H);
+
+    // 太阳
+    const sun = ctx.createRadialGradient(W*0.86, H*0.12, 8, W*0.86, H*0.12, 90);
+    sun.addColorStop(0, 'rgba(255,236,160,.9)');
+    sun.addColorStop(1, 'rgba(255,236,160,0)');
+    ctx.fillStyle = sun;
+    ctx.fillRect(W*0.86-90, H*0.12-90, 180, 180);
+
+    // 云
+    for(const c of clouds) drawCloud(c);
+
+    // 狂暴环境光晕
+    if(berserkT > 0){
+      const g = ctx.createRadialGradient(player.x, player.y, 10, player.x, player.y, 280);
+      g.addColorStop(0, 'rgba(255,120,40,0.30)');
+      g.addColorStop(1, 'rgba(255,120,40,0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, W, H);
+    }
+    // 武装环境光晕（紫）
+    else if(armedT > 0){
+      const g = ctx.createRadialGradient(player.x, player.y, 10, player.x, player.y, 240);
+      g.addColorStop(0, 'rgba(154,92,246,0.26)');
+      g.addColorStop(1, 'rgba(154,92,246,0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, W, H);
+    }
+
+    // 掉落物
+    for(const it of items){
+      drawShadow(it.x, it.y, ITEM_R*0.6, 0.10);
+      const bob = Math.sin(it.y*0.02 + Date.now()*0.005) * 3;
+      drawEmoji(it.type==='coin' ? '🪙' : '💎', it.x, it.y, 34, 0, bob);
+    }
+
+    // 飞马
+    const hy = Math.sin(horse.bob) * 8;
+    drawShadow(horse.x, horse.y, HORSE_R, 0.12);
+    // 武装期间给飞马画「可攻击」光环
+    if(armedT > 0 && berserkT <= 0){
+      const rr = HORSE_R + 10 + Math.sin(Date.now()*0.01)*4;
+      ctx.save();
+      ctx.strokeStyle = '#7a3dff';
+      ctx.lineWidth = 3;
+      ctx.globalAlpha = 0.7;
+      ctx.beginPath();
+      ctx.arc(horse.x, horse.y + hy, rr, 0, Math.PI*2);
+      ctx.stroke();
+      ctx.restore();
+    }
+    const hrot = horse.laughT > 0 ? Math.sin(Date.now()*0.05) * 0.35 : 0;
+    drawEmoji('🦄', horse.x, horse.y, 72, hrot, hy);
+    if(horse.laughT > 0){
+      ctx.save();
+      ctx.font = 'bold 26px "Microsoft YaHei",sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#2f9e44';
+      ctx.strokeStyle = 'rgba(255,255,255,.85)';
+      ctx.lineWidth = 3;
+      const lx = horse.x, ly = horse.y - 62 - Math.sin(horse.bob)*4;
+      ctx.strokeText('哈哈', lx, ly);
+      ctx.fillText('哈哈', lx, ly);
+      ctx.restore();
+    }
+
+    // 火花粒子
+    for(const s of sparks){
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, s.life / s.maxLife);
+      ctx.fillStyle = s.color;
+      ctx.beginPath();
+      ctx.arc(s.x, s.y, s.size, 0, Math.PI*2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // 玩家 飞8
+    drawPlayer();
+
+    // 漂浮文字
+    for(const p of parts){
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, p.life);
+      ctx.font = 'bold ' + p.size + 'px "Microsoft YaHei",sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = p.color;
+      ctx.strokeStyle = 'rgba(255,255,255,.8)';
+      ctx.lineWidth = 3;
+      ctx.strokeText(p.text, p.x, p.y);
+      ctx.fillText(p.text, p.x, p.y);
+      ctx.restore();
+    }
+
+    // 大字冲击「干！」
+    for(const im of impacts){
+      const t = 1 - im.life / im.maxLife;
+      const scale = 0.4 + 1.6 * Math.min(1, t*4);
+      ctx.save();
+      ctx.translate(im.x, im.y);
+      ctx.scale(scale, scale);
+      ctx.globalAlpha = Math.max(0, im.life / im.maxLife);
+      ctx.font = 'bold ' + im.size + 'px "Microsoft YaHei",sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.lineWidth = 6;
+      ctx.strokeStyle = 'rgba(255,255,255,.9)';
+      ctx.fillStyle = im.color;
+      ctx.strokeText(im.text, 0, 0);
+      ctx.fillText(im.text, 0, 0);
+      ctx.restore();
+    }
+
+    ctx.restore();
+
+    // 中央横幅
+    if(banner.life > 0){
+      const t = 1 - banner.life / banner.maxLife;
+      const scale = t < 0.12 ? 0.5 + (t/0.12)*0.6 : 1.1;
+      const alpha = Math.min(1, banner.life / (banner.maxLife*0.25));
+      ctx.save();
+      ctx.translate(W/2, H*0.3);
+      ctx.scale(scale, scale);
+      ctx.globalAlpha = alpha;
+      ctx.font = 'bold 40px "Microsoft YaHei","PingFang SC",sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.lineWidth = 7;
+      ctx.strokeStyle = 'rgba(255,255,255,.92)';
+      ctx.fillStyle = '#e2634f';
+      ctx.strokeText(banner.text, 0, 0);
+      ctx.fillText(banner.text, 0, 0);
+      ctx.restore();
+    }
+  }
+
+  // ---------- 主循环 ----------
+  let last = performance.now();
+  function loop(now){
+    let dt = (now - last) / 1000;
+    last = now;
+    if(dt > 0.05) dt = 0.05;
+    update(dt);
+    render();
+    requestAnimationFrame(loop);
+  }
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
